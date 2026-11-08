@@ -22,7 +22,6 @@ public class UsuarioMapper {
         usuario.setIdade(dto.idade());
         usuario.setTelefone(dto.telefone());
         usuario.setEndereco(dto.endereco());
-        usuario.setSenha(dto.senha());
 
         return usuario;
     }
@@ -43,7 +42,8 @@ public class UsuarioMapper {
                 usuario.getDataCadastro() != null
                         ? usuario.getDataCadastro().toString()
                         : null,
-                usuario.getAtivo()
+                usuario.getAtivo(),
+                usuario.getPerfil()
         );
     }
 }

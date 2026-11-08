@@ -18,6 +18,9 @@ public record AbrigoRequestDTO(
 
         @Email(message = "E-mail inválido")
         @Size(max = 120)
-        String email
+        String email,
+
+        @Size(max = 77, message = "A chave PIX deve ter no máximo 77 caracteres")
+        String chavePix
 ) {
 }

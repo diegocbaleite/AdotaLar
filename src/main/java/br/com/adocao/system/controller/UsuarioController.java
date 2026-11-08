@@ -1,11 +1,17 @@
 package br.com.adocao.system.controller;
 
 import br.com.adocao.system.docs.UsuarioControllerDoc;
+import br.com.adocao.system.dto.TrocaSenhaRequestDTO;
+import br.com.adocao.system.dto.UsuarioPerfilRequestDTO;
 import br.com.adocao.system.dto.UsuarioRequestDTO;
 import br.com.adocao.system.dto.UsuarioResponseDTO;
+import br.com.adocao.system.model.Usuario;
+import br.com.adocao.system.security.CookieSessao;
 import br.com.adocao.system.service.UsuarioService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,12 +20,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@AllArgsConstructor
 @RestController
 @RequestMapping("/api/usuarios")
 public class UsuarioController implements UsuarioControllerDoc {
 
-    @Autowired
-    private UsuarioService usuarioService;
+    private final UsuarioService usuarioService;
+    private final CookieSessao cookieSessao;
 
     // CREATE
     // POST http://localhost:8080/api/usuarios
@@ -72,16 +79,23 @@ public class UsuarioController implements UsuarioControllerDoc {
     @GetMapping
     public ResponseEntity<List<UsuarioResponseDTO>> listar(
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String nome,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
 
-        List<UsuarioResponseDTO> usuarios = usuarioService.listar(status, page, size);
+        Page<UsuarioResponseDTO> usuarios = usuarioService.listar(status, nome, page, size);
 
         if (usuarios.isEmpty()) {
-            return ResponseEntity.noContent().build();
+            return ResponseEntity.noContent()
+                    .header("X-Total-Count", String.valueOf(usuarios.getTotalElements()))
+                    .header("X-Total-Pages", String.valueOf(usuarios.getTotalPages()))
+                    .build();
         }
 
-        return ResponseEntity.ok(usuarios);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(usuarios.getTotalElements()))
+                .header("X-Total-Pages", String.valueOf(usuarios.getTotalPages()))
+                .body(usuarios.getContent());
     }
 
     // PUT http://localhost:8080/api/usuarios/{id}
@@ -89,10 +103,25 @@ public class UsuarioController implements UsuarioControllerDoc {
     @PutMapping("/{id}")
     public ResponseEntity<UsuarioResponseDTO> atualizar(
             @PathVariable Long id,
-            @Valid @RequestBody UsuarioRequestDTO dto) {
+            @Valid @RequestBody UsuarioPerfilRequestDTO dto) {
 
         return ResponseEntity.ok(usuarioService.atualizar(id, dto)
         );
+    }
+
+    // PUT http://localhost:8080/api/usuarios/{id}/senha
+    @Override
+    @PutMapping("/{id}/senha")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void trocarSenha(
+            @PathVariable Long id,
+            @Valid @RequestBody TrocaSenhaRequestDTO dto,
+            HttpServletResponse response) {
+
+        Usuario usuario = usuarioService.trocarSenha(id, dto);
+
+        // Sessões anteriores deixam de valer; a atual recebe um novo cookie.
+        cookieSessao.emitir(response, usuario);
     }
 
     // DELETE http://localhost:8080/api/usuarios/{id}

@@ -1,5 +1,6 @@
 package br.com.adocao.system.repository;
 
+import br.com.adocao.system.enums.Perfil;
 import br.com.adocao.system.model.Usuario;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,5 +21,13 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Page<Usuario> findByAtivo(Boolean ativo, Pageable pageable);
 
-    List<Usuario> findByNomeContainingIgnoreCase(String nome);
+    Page<Usuario> findByNomeContainingIgnoreCase(String nome, Pageable pageable);
+
+    Page<Usuario> findByNomeContainingIgnoreCaseAndAtivo(String nome, Boolean ativo, Pageable pageable);
+
+    List<Usuario> findBySenhaNotLike(String padrao);
+
+    long countByAtivo(Boolean ativo);
+
+    long countByPerfilAndAtivoTrue(Perfil perfil);
 }

@@ -22,65 +22,65 @@ public class AbrigoController implements AbrigoControllerDoc {
     // CREATE
     @Override
     @PostMapping
-    public AbrigoResponseDTO criar(
+    public ResponseEntity<AbrigoResponseDTO> criar(
             @Valid @RequestBody AbrigoRequestDTO dto) {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(abrigoService.criar(dto)).getBody();
+                .body(abrigoService.criar(dto));
     }
 
     // LISTAR
     @Override
     @GetMapping
-    public List<AbrigoResponseDTO> listar() {
+    public ResponseEntity<List<AbrigoResponseDTO>> listar() {
 
         List<AbrigoResponseDTO> abrigos =
                 abrigoService.listar();
 
         if (abrigos.isEmpty()) {
-            return (List<AbrigoResponseDTO>) ResponseEntity.noContent().build();
+            return ResponseEntity.noContent().build();
         }
 
-        return ResponseEntity.ok(abrigos).getBody();
+        return ResponseEntity.ok(abrigos);
     }
 
     // BUSCAR POR ID
     @Override
     @GetMapping("/{id}")
-    public AbrigoResponseDTO buscar(
+    public ResponseEntity<AbrigoResponseDTO> buscar(
             @PathVariable Long id) {
 
         return ResponseEntity.ok(
                 abrigoService.buscar(id)
-        ).getBody();
+        );
     }
 
     // BUSCAR POR NOME
     @Override
     @GetMapping("/nome")
-    public List<AbrigoResponseDTO> buscarPorNome(
+    public ResponseEntity<List<AbrigoResponseDTO>> buscarPorNome(
             @RequestParam String nome) {
 
         List<AbrigoResponseDTO> abrigos =
                 abrigoService.buscarPorNome(nome);
 
         if (abrigos.isEmpty()) {
-            return (List<AbrigoResponseDTO>) ResponseEntity.noContent().build();
+            return ResponseEntity.noContent().build();
         }
 
-        return ResponseEntity.ok(abrigos).getBody();
+        return ResponseEntity.ok(abrigos);
     }
 
     // ATUALIZAR
     @Override
     @PutMapping("/{id}")
-    public AbrigoResponseDTO atualizar(
+    public ResponseEntity<AbrigoResponseDTO> atualizar(
             @PathVariable Long id,
             @Valid @RequestBody AbrigoRequestDTO dto) {
 
         return ResponseEntity.ok(abrigoService.atualizar(id, dto)
-        ).getBody();
+        );
     }
 
     // EXCLUIR

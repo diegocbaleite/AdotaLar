@@ -28,4 +28,7 @@ public class Abrigo {
 
     @Column(length = 120)
     private String email;
+
+    @Column(name = "chave_pix", length = 77)
+    private String chavePix;
 }

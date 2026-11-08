@@ -1,5 +1,6 @@
 package br.com.adocao.system.model;
 
+import br.com.adocao.system.enums.Perfil;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
@@ -56,6 +57,14 @@ public class Usuario {
 
     @Column(nullable = false)
     private Boolean ativo = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Perfil perfil = Perfil.USUARIO;
+
+    // Incrementada na troca de senha para invalidar sessões emitidas antes dela.
+    @Column(name = "sessao_versao", nullable = false)
+    private Integer sessaoVersao = 0;
 
     @PrePersist
     protected void onCreate() {

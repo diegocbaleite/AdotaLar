@@ -9,6 +9,8 @@ public record AnimalResponseDTO(
         String especie,
         String raca,
         Integer idade,
+        Integer idadeMeses,
+        String idadeFormatada,
         String descricao,
         String fotoUrl,
         StatusAnimal status

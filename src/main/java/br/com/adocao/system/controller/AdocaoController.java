@@ -20,6 +20,7 @@ public class AdocaoController implements AdocaoControllerDoc {
 
     @Override
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public AdocaoResponseDTO salvar(@Valid @RequestBody AdocaoRequestDTO dto) {
         return adocaoService.criar(dto);
     }
@@ -45,15 +46,20 @@ public class AdocaoController implements AdocaoControllerDoc {
     }
 
     @Override
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deletar(@PathVariable Long id) {
-        adocaoService.deletar(id);
+    @PatchMapping("/{id}/cancelar")
+    public AdocaoResponseDTO cancelar(@PathVariable Long id) {
+        return adocaoService.cancelar(id);
     }
 
     @Override
     @PatchMapping("/{id}/aprovar")
     public AdocaoResponseDTO aprovar(@PathVariable Long id) {
         return adocaoService.aprovar(id);
+    }
+
+    @Override
+    @PatchMapping("/{id}/desfazer")
+    public AdocaoResponseDTO desfazer(@PathVariable Long id) {
+        return adocaoService.desfazer(id);
     }
 }

@@ -59,7 +59,7 @@ public interface AbrigoControllerDoc {
                     )
             )
     })
-    AbrigoResponseDTO criar(AbrigoRequestDTO dto);
+    ResponseEntity<AbrigoResponseDTO> criar(AbrigoRequestDTO dto);
 
 
     @Operation(
@@ -86,7 +86,7 @@ public interface AbrigoControllerDoc {
                     )
             )
     })
-    List<AbrigoResponseDTO> listar();
+    ResponseEntity<List<AbrigoResponseDTO>> listar();
 
 
     @Operation(
@@ -119,7 +119,7 @@ public interface AbrigoControllerDoc {
                     )
             )
     })
-    AbrigoResponseDTO buscar(Long id);
+    ResponseEntity<AbrigoResponseDTO> buscar(Long id);
 
 
     @Operation(
@@ -150,7 +150,7 @@ public interface AbrigoControllerDoc {
                     )
             )
     })
-    List<AbrigoResponseDTO> buscarPorNome(String nome);
+    ResponseEntity<List<AbrigoResponseDTO>> buscarPorNome(String nome);
 
 
     @Operation(
@@ -203,7 +203,7 @@ public interface AbrigoControllerDoc {
                     )
             )
     })
-    AbrigoResponseDTO atualizar(Long id, AbrigoRequestDTO dto);
+    ResponseEntity<AbrigoResponseDTO> atualizar(Long id, AbrigoRequestDTO dto);
 
 
     @Operation(
@@ -218,6 +218,16 @@ public interface AbrigoControllerDoc {
             @ApiResponse(
                     responseCode = "404",
                     description = "Abrigo não encontrado",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = ApiErrorResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Abrigo possui animais vinculados",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(

@@ -21,6 +21,7 @@ public class AbrigoMapper {
         abrigo.setTelefone(dto.telefone());
         abrigo.setEndereco(dto.endereco());
         abrigo.setEmail(dto.email());
+        abrigo.setChavePix(dto.chavePix());
 
         return abrigo;
     }
@@ -36,7 +37,8 @@ public class AbrigoMapper {
                 abrigo.getNome(),
                 abrigo.getTelefone(),
                 abrigo.getEndereco(),
-                abrigo.getEmail()
+                abrigo.getEmail(),
+                abrigo.getChavePix()
         );
     }
 }

@@ -1,9 +1,13 @@
 package br.com.adocao.system.docs;
 
+import br.com.adocao.system.dto.TrocaSenhaRequestDTO;
+import br.com.adocao.system.dto.UsuarioPerfilRequestDTO;
 import br.com.adocao.system.dto.UsuarioRequestDTO;
 import br.com.adocao.system.dto.UsuarioResponseDTO;
 import br.com.adocao.system.dto.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletResponse;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -142,6 +146,7 @@ public interface UsuarioControllerDoc {
     })
     ResponseEntity<List<UsuarioResponseDTO>> listar(
             String status,
+            String nome,
             int page,
             int size
     );
@@ -149,7 +154,7 @@ public interface UsuarioControllerDoc {
 
     @Operation(
             summary = "Atualizar usuário",
-            description = "Atualiza os dados de um usuário existente."
+            description = "Atualiza nome, e-mail, telefone, endereço e idade. Não altera CPF, senha, perfil nem situação."
     )
     @ApiResponses({
             @ApiResponse(
@@ -179,7 +184,44 @@ public interface UsuarioControllerDoc {
     })
     ResponseEntity<UsuarioResponseDTO> atualizar(
             Long id,
-            UsuarioRequestDTO dto
+            UsuarioPerfilRequestDTO dto
+    );
+
+
+    @Operation(
+            summary = "Trocar a própria senha",
+            description = "Exige a senha atual e encerra as demais sessões do usuário."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Senha alterada"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Senha atual incorreta ou nova senha inválida",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = ApiErrorResponse.class
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Tentativa de alterar a senha de outro usuário",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(
+                                    implementation = ApiErrorResponse.class
+                            )
+                    )
+            )
+    })
+    void trocarSenha(
+            Long id,
+            TrocaSenhaRequestDTO dto,
+            @Parameter(hidden = true) HttpServletResponse response
     );
 
 

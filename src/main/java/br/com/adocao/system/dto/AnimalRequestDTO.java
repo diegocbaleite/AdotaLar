@@ -1,6 +1,7 @@
 package br.com.adocao.system.dto;
 
 import br.com.adocao.system.enums.StatusAnimal;
+import br.com.adocao.system.enums.UnidadeIdade;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,6 +23,9 @@ public record AnimalRequestDTO(
         @NotNull(message = "A idade é obrigatória")
         @Min(value = 0, message = "A idade não pode ser negativa")
         Integer idade,
+
+        // Sem unidade informada, a idade é tratada em anos.
+        UnidadeIdade unidadeIdade,
 
         @Size(max = 255)
         String descricao,

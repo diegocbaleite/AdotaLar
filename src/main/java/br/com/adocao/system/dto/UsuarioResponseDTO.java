@@ -1,5 +1,7 @@
 package br.com.adocao.system.dto;
 
+import br.com.adocao.system.enums.Perfil;
+
 public record UsuarioResponseDTO(
         Long id,
         String nome,
@@ -9,6 +11,7 @@ public record UsuarioResponseDTO(
         String cpf,
         Integer idade,
         String dataCadastro,
-        Boolean ativo
+        Boolean ativo,
+        Perfil perfil
 ) {
 }

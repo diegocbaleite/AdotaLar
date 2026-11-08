@@ -5,6 +5,7 @@ public record AbrigoResponseDTO(
         String nome,
         String telefone,
         String endereco,
-        String email
+        String email,
+        String chavePix
 ) {
 }
