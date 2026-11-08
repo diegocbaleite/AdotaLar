@@ -1,4 +1,4 @@
-# 🐾 Sistema de Adoção de Animais
+# 🐾 AdotaLar: Sistema de Adoção de Animais
 
 <p align="center">
   <strong>API REST para gerenciamento de processos de adoção responsável de animais</strong>
@@ -204,14 +204,15 @@ src
 * **Spring Data JPA**
 * **Hibernate**
 * **Bean Validation**
+* **Spring Security**
+* **JWT**
 * **Lombok**
 
 ---
 
 ## Banco de dados
 
-* **PostgreSQL** — banco de dados principal;
-* **H2** — utilizado como apoio para testes.
+* **PostgreSQL** — único banco do projeto, em desenvolvimento, testes e produção.
 
 ---
 
@@ -301,7 +302,7 @@ Abrigo
 
 # 🐘 PostgreSQL
 
-O projeto utiliza PostgreSQL como banco de dados principal.
+O PostgreSQL é o único banco suportado, sem perfis. O esquema é criado e atualizado pelas migrações do **Flyway** em `src/main/resources/db/migration`, e o Hibernate apenas valida se as entidades correspondem (`ddl-auto=validate`).
 
 Exemplo de criação do banco:
 
@@ -309,21 +310,25 @@ Exemplo de criação do banco:
 CREATE DATABASE adocao_db;
 ```
 
-Exemplo de configuração local:
+Variáveis de ambiente:
 
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/adocao_db
-spring.datasource.username=postgres
-spring.datasource.password=SUA_SENHA
-spring.datasource.driver-class-name=org.postgresql.Driver
+| Variável | Descrição |
+| --- | --- |
+| `DB_URL` | Opcional. Padrão: `jdbc:postgresql://localhost:5434/adocao_db`, o PostgreSQL do Docker Compose |
+| `DB_USUARIO` / `DB_SENHA` | Credenciais do banco. Obrigatórias, sem valor padrão |
+| `JWT_SECRET` | Segredo da sessão, com pelo menos 32 caracteres |
+| `JWT_EXPIRACAO_MINUTOS` | Opcional. Duração da sessão. Padrão: 120 |
+| `APP_URL` | Endereço público do site, usado no link de recuperação de senha |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | Servidor de e-mail. Sem ele, ninguém recebe o link de recuperação |
+| `MAIL_REMETENTE` | Opcional. Endereço de envio dos e-mails |
+| `COOKIE_SECURE` | Opcional. Padrão: `true`. Use `false` apenas em ambiente local sem HTTPS |
+| `ADMIN_EMAIL` / `ADMIN_SENHA` | Primeiro administrador, criado ao iniciar |
+| `CORS_ORIGENS` | Opcional. Origens exatas de clientes em outro domínio, separadas por vírgula |
+| `MINIO_URL` | Opcional. Padrão: `http://localhost:9000` |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | Credenciais do MinIO |
+| `MINIO_BUCKET` | Opcional. Padrão: `adocao` |
 
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.format_sql=true
-spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
-```
-
-> ⚠️ Não utilize senhas reais diretamente em repositórios públicos. Para ambientes de produção, as credenciais devem ser armazenadas utilizando variáveis de ambiente ou mecanismos apropriados de gerenciamento de segredos.
+> ⚠️ Bancos criados por versões anteriores são migrados automaticamente, e senhas antigas em texto puro recebem hash ao iniciar. Faça backup antes da primeira execução.
 
 ---
 
@@ -350,14 +355,11 @@ MinIO
 Bucket
 ```
 
-Exemplo de configuração:
+O envio é feito por `POST /api/animais/{id}/foto` (multipart, campo `foto`) e exige perfil de administrador. A API aceita JPEG, PNG ou WebP de até 5 MB e identifica o tipo pelo conteúdo do arquivo, sem confiar no nome ou no tipo informado pelo navegador.
 
-```properties
-minio.url=http://localhost:9000
-minio.access-key=SUA_ACCESS_KEY
-minio.secret-key=SUA_SECRET_KEY
-minio.bucket=adocao
-```
+`GET /api/animais/{id}/foto` é público e entrega a imagem pela própria API. Assim, o MinIO não precisa ficar exposto e o endereço da foto é o mesmo em desenvolvimento e no Docker. `DELETE /api/animais/{id}/foto` remove a foto.
+
+Se o MinIO estiver indisponível, o cadastro do animal continua funcionando: a tela informa os dois resultados separadamente e permite tentar enviar a foto de novo.
 
 ---
 
@@ -370,7 +372,7 @@ O objetivo é permitir:
 * Visualização dos endpoints;
 * Visualização dos parâmetros;
 * Documentação das respostas;
-* Testes das requisições diretamente pelo navegador;
+* Testes das requisições diretamente pelo navegador (faça login por `POST /api/auth/login`; o Swagger envia o token CSRF automaticamente);
 * Melhor entendimento da API por outros desenvolvedores.
 
 Após iniciar a aplicação:
@@ -383,82 +385,59 @@ http://localhost:8080/swagger-ui/index.html
 
 # ⚙️ Como executar o projeto
 
-## Pré-requisitos
+Nas duas opções o banco é o mesmo: o PostgreSQL do Docker Compose. Assim os dados não se dividem entre bancos diferentes.
 
-Antes de executar a aplicação, certifique-se de possuir:
+## Opção 1: tudo pelo Docker Compose
 
-* Java 21 ou superior;
-* PostgreSQL;
-* Maven ou Maven Wrapper;
-* Git;
-* MinIO, caso queira utilizar o armazenamento de imagens.
-
----
-
-## 1. Clone o repositório
+Sobe a API, o PostgreSQL e o MinIO:
 
 ```bash
-git clone https://github.com/diegocbaleite/Adocao_Java.git
+cp .env.example .env
+# edite o .env e troque todos os valores
+docker compose up --build --wait
+bash scripts/validar-docker.sh
 ```
 
-Entre no projeto:
+O script confere, pela API, login, CSRF, CORS, gravação no PostgreSQL e foto no MinIO.
+
+A API fica disponível apenas nesta máquina, em `http://localhost:8080`, para o Swagger. O MinIO também fica só nesta máquina: a API S3 em `http://localhost:9000` e o console web em `http://localhost:9001`, com o `MINIO_ACCESS_KEY` e o `MINIO_SECRET_KEY` do `.env`. O PostgreSQL fica em `localhost:5434` (as portas 5432 e 5433 costumam estar ocupadas por outros PostgreSQL da máquina); use essa porta no pgAdmin, com o `DB_USUARIO` e o `DB_SENHA` do `.env`. Como a imagem `minio/minio` saiu do Docker Hub, o padrão é `pgsty/minio`, um fork comunitário; use `MINIO_IMAGE` para escolher outra compatível.
+
+O administrador inicial é criado na primeira subida, com o banco sem administrador ativo, a partir de `ADMIN_EMAIL` e `ADMIN_SENHA` (de 8 a 72 caracteres); sem `ADMIN_SENHA`, a aplicação não sobe. Trocar esses valores depois não altera um administrador já criado.
+
+> ⚠️ Em produção, sirva a aplicação por HTTPS e use `COOKIE_SECURE=true`. Inclua o endereço público do front-end em `CORS_ORIGENS`.
+
+---
+
+## Opção 2: API pela IDE ou pelo Maven
+
+Útil para depurar. Requer Java 21 com `JAVA_HOME` configurado. Suba só o banco e o MinIO e rode a API:
 
 ```bash
-cd Adocao_Java
+docker compose up -d postgres minio
+./mvnw spring-boot:run        # Linux/macOS
+.\mvnw.cmd spring-boot:run    # Windows
 ```
+
+A API lê o `.env` da raiz do projeto sozinha (`spring.config.import` no `application.properties`) e se conecta ao PostgreSQL em `localhost:5434`. Variáveis definidas no sistema têm prioridade sobre o `.env`.
 
 ---
 
-## 2. Configure o PostgreSQL
+## Testes
 
-Crie o banco:
-
-```sql
-CREATE DATABASE adocao_db;
-```
-
-Depois configure o arquivo:
-
-```text
-src/main/resources/application.properties
-```
-
-Exemplo:
-
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/adocao_db
-spring.datasource.username=postgres
-spring.datasource.password=SUA_SENHA
-spring.datasource.driver-class-name=org.postgresql.Driver
-```
-
----
-
-## 3. Configure o MinIO
-
-Exemplo:
-
-```properties
-minio.url=http://localhost:9000
-minio.access-key=SUA_ACCESS_KEY
-minio.secret-key=SUA_SECRET_KEY
-minio.bucket=adocao
-```
-
----
-
-## 4. Execute a aplicação
-
-Linux/macOS:
+Os testes de integração usam o PostgreSQL do Docker Compose. ATENÇÃO: eles apagam os dados do banco, por isso só rodam em um banco com nome terminado em `_teste`. Crie-o uma vez:
 
 ```bash
-./mvnw spring-boot:run
+docker compose up -d postgres
+docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" adocao_teste'
 ```
 
-Windows:
+Depois rode os testes. As credenciais vêm do `.env`:
 
-```powershell
-.\mvnw.cmd spring-boot:run
+```bash
+DB_URL=jdbc:postgresql://localhost:5434/adocao_teste ./mvnw verify
+
+# Com o MinIO real
+DB_URL=jdbc:postgresql://localhost:5434/adocao_teste MINIO_TEST_URL=http://localhost:9000 ./mvnw verify
 ```
 
 ---
@@ -474,11 +453,96 @@ Adoções
 Abrigos
 ```
 
-Para consultar os endpoints disponíveis e seus respectivos métodos HTTP, utilize a documentação Swagger da aplicação.
+| Rota | Acesso |
+| --- | --- |
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/sessao`, `POST /api/auth/esqueci-senha`, `POST /api/auth/redefinir-senha` | Público |
+| `POST /api/usuarios` | Público (sempre cria perfil `USUARIO`) |
+| `POST /api/doacoes` | Público |
+| `GET /api/animais/**`, `GET /api/abrigos/**` | Público |
+| Demais rotas de animais e abrigos | `ADMIN` |
+| `GET /api/usuarios`, `GET /api/usuarios/nome`, `/api/admin/**` | `ADMIN` |
+| `GET`, `PUT` e `DELETE /api/usuarios/{id}` | O próprio usuário ou `ADMIN` |
+| `PUT /api/usuarios/{id}/senha` | Somente o próprio usuário, com a senha atual |
+| `POST`, `GET` e `PUT /api/adocoes`, `PATCH /api/adocoes/{id}/cancelar` | Autenticado, nas próprias adoções; `ADMIN` em todas |
+| `PATCH /api/adocoes/{id}/aprovar` e `/desfazer` | `ADMIN` |
+
+Principais parâmetros e contratos:
+
+| Rota | Detalhes |
+| --- | --- |
+| `GET /api/animais` | `status`, `nome` (parte do nome), `especie` (exata), `ordem` (`recentes` ou `nome`), `page`, `size` (até 100). Os totais vêm em `X-Total-Count` e `X-Total-Pages` |
+| `GET /api/animais/especies` | Espécies cadastradas, para o filtro |
+| `GET /api/usuarios` | `status` (`ativo` ou `inativo`), `nome`, `page`, `size`, com os mesmos cabeçalhos |
+| `PUT /api/usuarios/{id}` | Nome, e-mail, telefone, endereço e idade. Não altera CPF, senha, perfil nem situação |
+| `PUT /api/admin/usuarios/{id}` | Os mesmos campos, mais `ativo` e `perfil`. Não altera CPF nem senha |
+| `PUT /api/usuarios/{id}/senha` | `senhaAtual` e `novaSenha`. Encerra as demais sessões do usuário |
+| `GET /api/admin/adocoes` | `status`, `page`, `size`. Resposta com `itens`, `totalItens` e `totalPaginas` |
+| `GET /api/admin/resumo` | Indicadores do painel, explicados abaixo |
+
+Mudanças em relação às versões anteriores: `DELETE /api/adocoes/{id}` foi substituído por `PATCH .../cancelar` e `PATCH .../desfazer`, que preservam o histórico; `PUT /api/usuarios/{id}` deixou de aceitar senha; `GET /api/animais/{id}/foto` não redireciona mais, e entrega a imagem.
+
+## Recuperação de senha
+
+Em `/esqueci-senha`, a pessoa informa o e-mail e recebe um link válido por 30 minutos e de uso único. A resposta é a mesma para e-mails com e sem cadastro, e um novo envio só ocorre depois de 60 segundos. O banco guarda apenas o hash do token, e redefinir a senha encerra todas as sessões do usuário. Sem servidor de e-mail, o link aparece no log da API (`recuperacao.mostrar-link-no-log=true`).
+
+## Doações
+
+Qualquer pessoa pode doar, sem conta, em `/doar`. O sistema **não processa pagamentos**: `POST /api/doacoes` registra a doação como `INFORMADA` e devolve a chave PIX do abrigo, cadastrada pelo administrador. O doador paga no aplicativo do banco, e o administrador confirma o recebimento (`CONFIRMADA`) ou cancela (`CANCELADA`) em `/api/admin/doacoes`. Abrigo com doações registradas não pode ser excluído.
+
+## Doação de ração
+
+O administrador cria campanhas por abrigo, com descrição e meta em kg. Em `/doar/racao`, qualquer pessoa, sem conta, vê o progresso das campanhas e promete uma quantidade, informando nome e contato; a resposta traz o endereço de entrega. O contato só aparece para o administrador, que marca a doação como `RECEBIDA` ou `CANCELADA`.
+
+| Rota | Acesso |
+| --- | --- |
+| `GET /api/racao/necessidades`, `POST /api/racao/doacoes` | Público |
+| `/api/admin/racao/necessidades` e `/api/admin/racao/doacoes` | `ADMIN` |
+
+## Situações de uma adoção
 
 ```text
-http://localhost:8080/swagger-ui/index.html
+PENDENTE ──aprovar──► APROVADA ──desfazer──► DESFEITA
+   │
+   ├──cancelar──► CANCELADA
+   └──animal adotado por outra via──► RECUSADA
 ```
+
+Qualquer outra transição retorna `409`. Regras garantidas pela API:
+
+* Só é possível solicitar um animal `DISPONIVEL`, com uma solicitação ativa por usuário;
+* Aprovar marca o animal como `ADOTADO` e recusa as demais solicitações dele. Aprovações simultâneas são tratadas com trava no animal, controle de versão e restrições `UNIQUE` no banco;
+* Desfazer devolve o animal para `DISPONIVEL`, sem reabrir as solicitações recusadas;
+* Usuário ou animal com solicitação pendente ou adoção aprovada não pode ser excluído (`409`). Sem elas, a exclusão remove também os registros encerrados;
+* Abrigo com animais não pode ser excluído (`409`);
+* O sistema mantém pelo menos um administrador ativo, e ninguém pode remover o próprio acesso de administrador.
+
+## Indicadores do painel
+
+Calculados com consultas agregadas no banco:
+
+| Indicador | Significado |
+| --- | --- |
+| `adocoesPendentes` | Solicitações aguardando decisão |
+| `adocoesAprovadas` | Adoções em vigor; não inclui as desfeitas |
+| `animaisDisponiveis` | Animais que podem ser solicitados |
+| `animaisAdotados` | Animais adotados, inclusive os marcados manualmente |
+| `abrigos` | Abrigos cadastrados |
+| `usuariosAtivos` | Contas ativas, inclusive administradores |
+| `usuariosInativos` | Contas desativadas |
+| `doacoesInformadas` | Doações com recebimento ainda não confirmado |
+| `totalDoacoesConfirmadas` | Soma, em reais, das doações confirmadas |
+| `doacoesRacaoPrometidas` | Promessas de ração aguardando a entrega |
+| `racaoRecebidaKg` | Soma, em kg, da ração recebida |
+
+## Erros
+
+Os erros seguem um único formato, sem detalhes internos:
+
+```json
+{ "status": 404, "mensagem": "Animal não encontrado" }
+```
+
+A documentação completa fica no Swagger: `http://localhost:8080/swagger-ui/index.html`.
 
 ---
 
@@ -546,57 +610,37 @@ Durante o desenvolvimento estão sendo aplicados conceitos importantes de desenv
 
 ---
 
-# 🔐 Segurança — evolução planejada
+# 🔐 Segurança
 
-A camada de autenticação e autorização faz parte da evolução planejada do projeto.
+A API usa **Spring Security**, senhas com **BCrypt** e sessão em **JWT assinado em HS256, guardado em cookie `HttpOnly`** (`SameSite=Lax` e `Secure` fora do ambiente local). O JavaScript não tem acesso ao token.
 
-Entre as implementações previstas estão:
+Os perfis são `USUARIO` e `ADMIN`:
 
-* Spring Security;
-* Autenticação de usuários;
-* Criptografia de senhas;
-* JWT;
-* Controle de acesso por perfil;
-* Proteção dos endpoints.
+| Perfil | Como obter | Pode |
+| --- | --- | --- |
+| Visitante | Sem login | Ver animais e abrigos |
+| `USUARIO` | Cadastro no site | Solicitar adoções e cuidar da própria conta |
+| `ADMIN` | `ADMIN_EMAIL` ao iniciar, ou promovido por outro administrador | Tudo o que está acima, mais gerenciar o sistema |
 
-Fluxo planejado:
+* **CSRF:** como a sessão está em cookie, toda escrita exige o cabeçalho `X-XSRF-TOKEN`, com o valor do cookie `XSRF-TOKEN`;
+* **Invalidação:** a cada requisição, o usuário é lido do banco. Conta excluída ou desativada perde o acesso na hora, e trocar a senha encerra as outras sessões;
+* **401 e 403:** `401` significa sessão ausente ou inválida, e o site volta ao login; `403` significa falta de permissão, e o usuário continua logado;
+* **CORS:** clientes em outro domínio precisam estar em `CORS_ORIGENS`, sempre com origens exatas; curingas impedem a aplicação de iniciar. Um proxy na mesma origem deve preservar o cabeçalho `Host` e informar protocolo e porta originais em `X-Forwarded-*`.
 
-```text
-Usuário
-   │
-   ▼
-Login
-   │
-   ▼
-Spring Security
-   │
-   ▼
-JWT
-   │
-   ▼
-Endpoint protegido
-```
+Ainda não há limite de tentativas de login nem de envios públicos (cadastro, doações e pedidos de recuperação de senha).
 
 ---
 
-# 🐳 Docker — evolução planejada
+# 🐳 Docker
 
-Também está prevista a utilização de Docker para padronizar o ambiente de desenvolvimento.
-
-Arquitetura planejada:
+O `docker-compose.yml` padroniza o ambiente:
 
 ```text
-┌───────────────────────┐
-│      Spring Boot      │
-│        API REST       │
-└───────────┬───────────┘
-            │
-      ┌─────┴─────┐
-      ▼           ▼
- PostgreSQL      MinIO
+Cliente ──► Spring Boot ──► PostgreSQL
+                  └───────► MinIO
 ```
 
-A utilização do Docker Compose permitirá iniciar os serviços necessários de forma padronizada.
+Veja os comandos em **Como executar o projeto**.
 
 ---
 
@@ -610,19 +654,22 @@ Funcionalidades e melhorias previstas:
 * [x] DTOs
 * [x] Mappers
 * [x] Bean Validation
+* [x] Migrações com Flyway
 * [x] Tratamento de exceções
 * [x] Integração com MinIO
 * [x] Swagger/OpenAPI
-* [ ] Spring Security
-* [ ] Autenticação JWT
-* [ ] Testes unitários
-* [ ] Testes de integração
-* [ ] Docker
-* [ ] Docker Compose
-* [ ] Pipeline CI/CD
-* [ ] Dashboard administrativo
-* [ ] Estatísticas de adoções
-* [ ] Sistema de doações via PIX
+* [x] Spring Security
+* [x] Autenticação JWT
+* [x] Testes unitários
+* [x] Testes de integração
+* [x] Docker
+* [x] Docker Compose
+* [x] Pipeline CI/CD
+* [x] Dashboard administrativo
+* [ ] Estatísticas adicionais de adoções (históricos, períodos e gráficos)
+* [x] Doações via PIX com confirmação manual
+* [x] Campanhas e doação de ração
+* [ ] Pagamento PIX integrado a um provedor, com confirmação automática
 * [ ] Integração com WhatsApp API
 
 ---
